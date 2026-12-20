@@ -20,6 +20,13 @@ secretGenerator:
       - ../../secrets/rustfs.env
     options:
       disableNameSuffixHash: true
+  # brdysch-smtp: SMTP relay credentials from ./secrets/brdysch-smtp.env.
+  - name: brdysch-smtp
+    namespace: brdysch
+    envs:
+      - ../../secrets/brdysch-smtp.env
+    options:
+      disableNameSuffixHash: true
 configMapGenerator:
   - name: brdysch-values
     namespace: flux-system
