@@ -5,3 +5,4 @@ resources:
   - sources.yaml
   - controllers.yaml
   - configs.yaml
+  - apps.yaml

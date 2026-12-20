@@ -1,0 +1,60 @@
+# Values for the brdysch app chart (deploy/helm/brdysch in github.com/murtll/brdysch).
+# Images are built by its CI: ghcr.io/murtll/brdysch-{server,client}:main,
+# also tagged sha-<commit>. Pin the sha tag for production.
+
+server:
+  image:
+    repository: ghcr.io/murtll/brdysch-server
+    tag: main
+  # HTTPS on the ingress is off for now (see ingress.tls.enabled below),
+  # so the session cookie must not require Secure.
+  cookieSecure: false
+  extraEnv:
+    - name: S3_ENDPOINT
+      value: http://rustfs-svc.rustfs.svc.cluster.local:9000
+    - name: S3_REGION
+      value: us-east-1
+    - name: S3_BUCKET
+      value: brdysch-uploads
+    - name: S3_FORCE_PATH_STYLE
+      value: "true"
+    - name: S3_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: brdysch-s3
+          key: RUSTFS_ACCESS_KEY
+    - name: S3_SECRET_KEY
+      valueFrom:
+        secretKeyRef:
+          name: brdysch-s3
+          key: RUSTFS_SECRET_KEY
+
+client:
+  image:
+    repository: ghcr.io/murtll/brdysch-client
+    tag: main
+  replicas: 1
+
+database:
+  host: postgresql.postgres.svc.cluster.local
+  port: 5432
+  name: brdysch
+  user: brdysch
+  # Password from the sops-encrypted Secret (see secret.sops.yaml.example):
+  # key `password` must match the `brdysch` user's password in postgresql-credentials.
+  passwordSecret: brdysch-db
+  passwordKey: password
+
+persistence:
+  enabled: true
+  size: 10Gi
+  storageClassName: local-path
+
+ingress:
+  enabled: true
+  className: traefik
+  host: brdysch.example.com
+  # No cert-manager in the cluster yet (put the real ClusterIssuer name back once installed).
+  clusterIssuer: ""
+  tls:
+    enabled: false

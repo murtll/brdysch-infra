@@ -2,7 +2,8 @@
 
 GitOps-репозиторий для Kubernetes-инфраструктуры на Flux CD v2.
 Состав: Flux CD (управляет сам собой), Traefik (ingress), local-path-provisioner (storage),
-PostgreSQL (Bitnami, standalone) и RustFS (standalone).
+PostgreSQL (Bitnami, standalone), RustFS (standalone) и приложение brdysch
+(чарт из github.com/murtll/brdysch, path `deploy/helm/brdysch`).
 
 ## Структура
 
@@ -13,7 +14,8 @@ PostgreSQL (Bitnami, standalone) и RustFS (standalone).
 │   ├── gotk-sync.yaml                   # GitRepository (поменяйте url на свой)
 │   ├── sources.yaml                     # Kustomization: ./infrastructure/sources
 │   ├── controllers.yaml                 # Kustomization: ./infrastructure/controllers
-│   └── configs.yaml                     # Kustomization: ./infrastructure/configs (+ sops)
+│   ├── configs.yaml                     # Kustomization: ./infrastructure/configs (+ sops)
+│   └── apps.yaml                        # Kustomization: ./apps (+ sops)
 ├── infrastructure/
 │   ├── sources/                         # HelmRepository (fluxcd-community, traefik,
 │   │                                    #   containeroo, bitnami, rustfs)
@@ -24,6 +26,12 @@ PostgreSQL (Bitnami, standalone) и RustFS (standalone).
 │   └── configs/
 │       ├── postgresql/                  # bitnami/postgresql, standalone
 │       └── rustfs/                      # rustfs/rustfs, standalone
+├── apps/
+│   └── brdysch/                         # приложение: GitRepository murtll/brdysch + HelmRelease
+│       ├── source.yaml                  # GitRepository (чарт в deploy/helm/brdysch)
+│       ├── helmrelease.yaml             # HelmRelease
+│       ├── values.yaml                  # values приложения (БД, S3, ingress)
+│       └── secret.sops.yaml.example     # brdysch-db + brdysch-s3
 └── README.md
 ```
 
@@ -36,7 +44,7 @@ PostgreSQL (Bitnami, standalone) и RustFS (standalone).
 - `kustomizeconfig.yaml` — `nameReference`, чтобы kustomize подменял имя ConfigMap
   с хэш-суффиксом в `spec.valuesFrom.name`.
 
-Для postgresql и rustfs дополнительно лежат `namespace.yaml` и `secret.sops.yaml.example`.
+Для postgresql, rustfs и brdysch дополнительно лежат `namespace.yaml` и `secret.sops.yaml.example`.
 
 ## Версии чартов
 
@@ -47,6 +55,7 @@ PostgreSQL (Bitnami, standalone) и RustFS (standalone).
 | local-path-provisioner  | containeroo/local-path-provisioner | 0.0.40   |
 | PostgreSQL              | bitnami/postgresql                 | 18.12.34 |
 | RustFS                  | rustfs/rustfs                      | 1.1.0    |
+| brdysch                 | murtll/brdysch `deploy/helm/brdysch` (git, ветка main) | 0.1.0 |
 
 ## Секреты: sops + age
 
@@ -84,7 +93,10 @@ sops --encrypt --in-place secret.sops.yaml
 Ключи секретов:
 
 - `postgresql-credentials` (ns `postgres`): `postgres-password` (admin), `password` (пользователь `app`);
-- `rustfs-credentials` (ns `rustfs`): `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`.
+- `rustfs-credentials` (ns `rustfs`): `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`;
+- `brdysch-db` (ns `brdysch`): `password` — пароль пользователя `brdysch`
+  (то же значение, что `password` в `postgresql-credentials`);
+- `brdysch-s3` (ns `brdysch`): `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` — те же ключи, что в `rustfs-credentials`.
 
 ## Bootstrap (один раз, вручную)
 
@@ -115,7 +127,8 @@ kubectl apply -k clusters/main/flux-system
 1. `infrastructure-sources` — HelmRepository'и;
 2. `infrastructure-controllers` — local-path-provisioner (StorageClass `local-path`,
    default), Traefik, Flux (self-managed HelmRelease);
-3. `infrastructure-configs` — PostgreSQL и RustFS.
+3. `infrastructure-configs` — PostgreSQL и RustFS;
+4. `apps` — brdysch (HelmRelease с чартом из git-репозитория приложения).
 
 Проверка:
 
@@ -136,6 +149,16 @@ kubectl -n rustfs get pods,pvc,ingress
   `pod-security.kubernetes.io/enforce: privileged`, т.к. `hostPort` запрещён в
   baseline/restricted PSA. Если нод станет несколько — либо `nodeSelector` на
   нужную ноду, либо `service.spec.type: LoadBalancer` + MetalLB.
+- **brdysch**: чарт тянется Flux'ом из `github.com/murtll/brdysch` (GitRepository
+  `brdysch`, ветка `main`, чарт `./deploy/helm/brdysch`). Образы —
+  `ghcr.io/murtll/brdysch-server:main` и `ghcr.io/murtll/brdysch-client:main`
+  (публичные; в проде лучше пиновать `sha-<commit>`). БД: сервис
+  `postgresql.postgres.svc.cluster.local`, пользователь/база `brdysch`; S3:
+  `http://rustfs-svc.rustfs.svc.cluster.local:9000`, бакет `brdysch-uploads`
+  создаётся сервером сам. `ingress.host: brdysch.example.com` — заглушка;
+  TLS выключен (`tls.enabled: false`, `clusterIssuer: ""`), поэтому в values
+  стоит `server.cookieSecure: false` — включите `true`, когда появится HTTPS
+  (cert-manager в кластере пока не установлен).
 - **RustFS**: ingress-хосты `rustfs-console.example.com` / `rustfs-s3.example.com` —
   заглушки в `infrastructure/configs/rustfs/values.yaml`, поменяйте на свои.
   TLS на ingress выключен (`tls.enabled: false`).

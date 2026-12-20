@@ -1,0 +1,14 @@
+# Application repo: the Helm chart lives at deploy/helm/brdysch.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: brdysch
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/murtll/brdysch.git
+  ref:
+    branch: main
+  # Private repo? Create a deploy key secret and reference it here:
+  # secretRef:
+  #   name: brdysch
