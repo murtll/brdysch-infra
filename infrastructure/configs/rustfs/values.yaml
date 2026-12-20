@@ -50,23 +50,11 @@ storageclass:
 service:
   type: ClusterIP
 
+# No ingress: RustFS is cluster-internal only (accessed by the brdysch server via
+# http://rustfs-svc.rustfs.svc.cluster.local:9000). For the console use:
+#   kubectl -n rustfs port-forward svc/rustfs-svc 9001:9001
 ingress:
-  enabled: true
-  className: traefik
-  annotations: {}
-  hosts:
-    - host: rustfs-console.example.com
-      paths:
-        - path: /
-          pathType: Prefix
-          servicePort: console
-    - host: rustfs-s3.example.com
-      paths:
-        - path: /
-          pathType: Prefix
-          servicePort: endpoint
-  tls:
-    enabled: false
+  enabled: false
 
 resources:
   requests:

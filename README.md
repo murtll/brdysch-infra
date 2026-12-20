@@ -137,7 +137,7 @@ flux get sources all -A          # если flux CLI установлен
 kubectl -n flux-system get helmreleases,kustomizations
 kubectl -n traefik get pods
 kubectl -n postgres get pods,pvc
-kubectl -n rustfs get pods,pvc,ingress
+kubectl -n rustfs get pods,pvc,svc
 ```
 
 ## Замечания
@@ -159,9 +159,10 @@ kubectl -n rustfs get pods,pvc,ingress
   TLS выключен (`tls.enabled: false`, `clusterIssuer: ""`), поэтому в values
   стоит `server.cookieSecure: false` — включите `true`, когда появится HTTPS
   (cert-manager в кластере пока не установлен).
-- **RustFS**: ingress-хосты `rustfs-console.example.com` / `rustfs-s3.example.com` —
-  заглушки в `infrastructure/configs/rustfs/values.yaml`, поменяйте на свои.
-  TLS на ingress выключен (`tls.enabled: false`).
+- **RustFS** наружу не выставлен: ингресса нет, только ClusterIP-сервис
+  `rustfs-svc` в ns `rustfs` (приложение ходит на
+  `http://rustfs-svc.rustfs.svc.cluster.local:9000`). Консоль — через port-forward:
+  `kubectl -n rustfs port-forward svc/rustfs-svc 9001:9001`.
 - **PostgreSQL**: у bitnami публичные нумерованные теги образов больше не публикуются,
   в values стоит `tag: latest` (сейчас это 18.7.0, совпадает с appVersion чарта);
   для воспроизводимости можно закрепить `digest` (указан комментарием в values).
