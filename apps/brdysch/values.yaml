@@ -1,11 +1,10 @@
 # Values for the brdysch app chart (deploy/helm/brdysch in github.com/murtll/brdysch).
-# Images are built by its CI: ghcr.io/murtll/brdysch-{server,client}:main,
-# also tagged sha-<commit>. Pin the sha tag for production.
+# The chart is pulled from oci://ghcr.io/murtll/charts/brdysch (see ocirepository.yaml); image
+# tags default to the chart's appVersion, i.e. the release tag X.Y.Z published for git tag vX.Y.Z.
 
 server:
   image:
     repository: ghcr.io/murtll/brdysch-server
-    tag: main
   # Ingress is HTTPS-only (see ingress.* below), cookies are Secure.
   cookieSecure: true
   extraEnv:
@@ -47,7 +46,6 @@ server:
 client:
   image:
     repository: ghcr.io/murtll/brdysch-client
-    tag: main
   replicas: 1
 
 database:

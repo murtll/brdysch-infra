@@ -7,14 +7,9 @@ spec:
   targetNamespace: brdysch
   releaseName: brdysch
   interval: 30m
-  chart:
-    spec:
-      chart: ./deploy/helm/brdysch
-      sourceRef:
-        kind: GitRepository
-        name: brdysch
-        namespace: flux-system
-      interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: brdysch
   valuesFrom:
     - kind: ConfigMap
       name: brdysch-values

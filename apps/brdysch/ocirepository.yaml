@@ -1,0 +1,17 @@
+# The brdysch application chart, published by the app's CI on git tag vX.Y.Z as
+# oci://ghcr.io/murtll/charts/brdysch:X.Y.Z. The semver range makes source-controller pick the
+# highest release tag on every scan; helm-controller upgrades the HelmRelease when the artifact
+# changes, so a new app tag rolls out without any commit here.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: brdysch
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: oci://ghcr.io/murtll/charts/brdysch
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    semver: ">=0.0.0"

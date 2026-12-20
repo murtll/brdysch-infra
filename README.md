@@ -36,10 +36,10 @@ and the brdysch application
 │       ├── postgresql/                  # bitnami/postgresql (OCIRepository), standalone
 │       └── rustfs/                      # rustfs/rustfs, standalone
 ├── apps/
-│   └── brdysch/                         # application: GitRepository murtll/brdysch + HelmRelease
-│       ├── source.yaml                  # GitRepository (chart in deploy/helm/brdysch)
-│       ├── helmrelease.yaml             # HelmRelease
-│       └── values.yaml                  # application values (DB, S3, ingress)
+│   └── brdysch/                         # application: OCIRepository chart + HelmRelease
+│       ├── ocirepository.yaml           # OCIRepository oci://ghcr.io/murtll/charts/brdysch (semver)
+│       ├── helmrelease.yaml             # HelmRelease (chartRef -> OCIRepository)
+│       └── values.yaml                  # application values (DB, S3, SMTP, ingress)
 └── README.md
 ```
 
@@ -174,10 +174,10 @@ kubectl -n rustfs get pods,pvc,svc
   The `traefik` namespace carries `pod-security.kubernetes.io/enforce: privileged`
   because `hostPort` is forbidden under baseline/restricted PSA. With more nodes, either use a
   `nodeSelector` for the right node or `service.spec.type: LoadBalancer` + MetalLB.
-- **brdysch**: the chart is pulled by Flux from `github.com/murtll/brdysch` (GitRepository
-  `brdysch`, branch `main`, chart `./deploy/helm/brdysch`). Images —
-  `ghcr.io/murtll/brdysch-server:main` and `ghcr.io/murtll/brdysch-client:main`
-  (public; pin `sha-<commit>` in production). DB: service
+- **brdysch**: the chart is pulled by Flux from `oci://ghcr.io/murtll/charts/brdysch` via the
+  `brdysch` OCIRepository (semver range, published on git tags `vX.Y.Z`). Images —
+  `ghcr.io/murtll/brdysch-server:X.Y.Z` and `ghcr.io/murtll/brdysch-client:X.Y.Z`
+  (public; tag comes from the chart's appVersion). DB: service
   `postgresql.postgres.svc.cluster.local`, user/database `brdysch`; S3:
   `http://rustfs-svc.rustfs.svc.cluster.local:9000`, the `brdysch-uploads` bucket
   is created by the server itself. Email: SMTP relay via `smtp-relay.brevo.com:587`
@@ -208,8 +208,28 @@ kubectl -n rustfs get pods,pvc,svc
 - **local-path-provisioner** stores data in `/opt/local-path-provisioner` on the nodes;
   the path is configurable in its `nodePathMap` values.
 - Upgrading versions: change `version` in `helmrelease.yaml` and the matching chart version
-  in the table above; Flux applies the change automatically.
+  in the table above; Flux applies the change automatically. Application images update on their
+  own, see "Application releases" below.
 - Local check: `kubectl kustomize infrastructure/controllers` (and the other directories).
   For directories with `secretGenerator.envs` under `secrets/`, pass the same flag
   kustomize-controller uses:
   `kubectl kustomize --load-restrictor=LoadRestrictionsNone infrastructure/configs/postgresql`.
+
+## Application releases
+
+The brdysch chart is published to GHCR as an OCI artifact by the application's CI on every git tag
+`vX.Y.Z`: `oci://ghcr.io/murtll/charts/brdysch` with chart version and appVersion `X.Y.Z` (the
+same workflow pushes the images tagged `X.Y.Z`). `apps/brdysch/ocirepository.yaml` points
+source-controller at that repository with `ref.semver: ">=0.0.0"`; it rescans every 5 minutes and
+picks the highest release tag. When the artifact changes, helm-controller upgrades the HelmRelease
+immediately (the 30m `interval` only reconciles drift). No commits to this repository are needed
+for an application release.
+
+`apps/brdysch/values.yaml` does not set image tags: the chart templates fall back to its
+`appVersion`, which is the release tag.
+
+Releasing a new version: `git tag v0.2.0 && git push origin v0.2.0` in `murtll/brdysch`; the
+images and chart are built and pushed, and the cluster upgrades within ~5 minutes.
+
+Until the first `v*` tag is pushed the OCIRepository has no chart to pull and the HelmRelease
+reports "artifact not found".
