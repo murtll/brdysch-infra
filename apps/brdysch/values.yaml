@@ -42,6 +42,16 @@ server:
           key: SMTP_PASS
     - name: SMTP_FROM
       value: "Brdysch <noreply@brdysch.online>"
+    - name: GOOGLE_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: brdysch-google
+          key: GOOGLE_CLIENT_ID
+    - name: GOOGLE_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: brdysch-google
+          key: GOOGLE_CLIENT_SECRET
 
 client:
   image:

@@ -15,7 +15,8 @@ and the brdysch application
 │   ├── postgres-admin.env               # postgres-password (admin)
 │   ├── brdysch-db.env                   # password of the brdysch user
 │   ├── rustfs.env                       # RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY
-│   └── brdysch-smtp.env                 # SMTP_USER / SMTP_PASS (SMTP relay for brdysch)
+│   ├── brdysch-smtp.env                 # SMTP_USER / SMTP_PASS (SMTP relay for brdysch)
+│   └── brdysch-google.env               # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (OAuth)
 ├── clusters/main/flux-system/           # entry point: GitRepository + Flux Kustomizations
 │   ├── gotk-sync.yaml                   # GitRepository (point the url at your fork)
 │   ├── sources.yaml                     # Kustomization: ./infrastructure/sources
@@ -62,6 +63,7 @@ Secrets are never duplicated: the root `secrets/` directory holds dotenv files
 | `brdysch-db.env`          | `postgresql-credentials` (ns postgres, key `password`) + `brdysch-db` (ns brdysch) |
 | `rustfs.env`              | `rustfs-credentials` (ns rustfs) + `brdysch-s3` (ns brdysch)             |
 | `brdysch-smtp.env`        | `brdysch-smtp` (ns brdysch, keys `SMTP_USER`, `SMTP_PASS`)               |
+| `brdysch-google.env`      | `brdysch-google` (ns brdysch, keys `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) |
 
 Relative paths (`../../../secrets/...`) work because kustomize-controller
 builds with `LoadRestrictionsNone` and the repository artifact as the root
@@ -108,11 +110,13 @@ $EDITOR secrets/postgres-admin.env      # postgres-password=...
 $EDITOR secrets/brdysch-db.env          # password=...
 $EDITOR secrets/rustfs.env              # RUSTFS_ACCESS_KEY=... RUSTFS_SECRET_KEY=...
 $EDITOR secrets/brdysch-smtp.env        # SMTP_USER=... SMTP_PASS=...
+$EDITOR secrets/brdysch-google.env      # GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=...
 
 sops --encrypt --in-place secrets/postgres-admin.env
 sops --encrypt --in-place secrets/brdysch-db.env
 sops --encrypt --in-place secrets/rustfs.env
 sops --encrypt --in-place secrets/brdysch-smtp.env
+sops --encrypt --in-place secrets/brdysch-google.env
 ```
 
 (The paths in `.sops.yaml` match `(^|/)secrets/.*\.env$`, so `sops -e -i secrets/<file>` picks up the rule automatically;
@@ -123,6 +127,8 @@ How these become Secrets — see the table above. The `password` value in
 it is one file; likewise the single `secrets/rustfs.env` file feeds both RustFS and the application.
 `secrets/brdysch-smtp.env` feeds only `brdysch-smtp` (server `SMTP_USER` / `SMTP_PASS`);
 the non-secret SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`) are plain values in `apps/brdysch/values.yaml`.
+`secrets/brdysch-google.env` feeds `brdysch-google` (server `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`);
+Google OAuth is optional — leave `GOOGLE_CLIENT_ID` empty to hide the "Continue with Google" button.
 
 ## Bootstrap (once, manually)
 
@@ -181,7 +187,9 @@ kubectl -n rustfs get pods,pvc,svc
   `postgresql.postgres.svc.cluster.local`, user/database `brdysch`; S3:
   `http://rustfs-svc.rustfs.svc.cluster.local:9000`, the `brdysch-uploads` bucket
   is created by the server itself. Email: SMTP relay via `smtp-relay.brevo.com:587`
-  (credentials in Secret `brdysch-smtp`; `SMTP_FROM` is a placeholder — set a real sender). `ingress.host: brdysch.example.com` is a placeholder —
+  (credentials in Secret `brdysch-smtp`; `SMTP_FROM` is a placeholder — set a real sender).
+  Google OAuth (optional): Secret `brdysch-google` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`);
+  authorized redirect URI in Google Cloud is `https://<ingress.host>/api/auth/google/callback`. `ingress.host: brdysch.example.com` is a placeholder —
   change it to the real domain. TLS is enabled: the ingress gets the
   `cert-manager.io/cluster-issuer: letsencrypt` annotation, the certificate lands in Secret
   `brdysch-tls`; `server.cookieSecure: true`.

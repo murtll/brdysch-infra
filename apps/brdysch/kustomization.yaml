@@ -27,6 +27,13 @@ secretGenerator:
       - ../../secrets/brdysch-smtp.env
     options:
       disableNameSuffixHash: true
+  # brdysch-google: Google OAuth credentials from ./secrets/brdysch-google.env.
+  - name: brdysch-google
+    namespace: brdysch
+    envs:
+      - ../../secrets/brdysch-google.env
+    options:
+      disableNameSuffixHash: true
 configMapGenerator:
   - name: brdysch-values
     namespace: flux-system

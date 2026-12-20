@@ -8,12 +8,13 @@
 #      sops --encrypt --in-place secrets/brdysch-db.env
 #      sops --encrypt --in-place secrets/rustfs.env
 #      sops --encrypt --in-place secrets/brdysch-smtp.env
+#      sops --encrypt --in-place secrets/brdysch-google.env
 #
 # Files under secrets/ are dotenv (KEY=VALUE) - sops encrypts the whole file.
 # They are consumed by secretGenerator.envs in:
 #   infrastructure/configs/postgresql -> Secret postgresql-credentials (ns postgres)
 #   infrastructure/configs/rustfs     -> Secret rustfs-credentials     (ns rustfs)
-#   apps/brdysch                      -> Secrets brdysch-db, brdysch-s3, brdysch-smtp (ns brdysch)
+#   apps/brdysch                      -> Secrets brdysch-db, brdysch-s3, brdysch-smtp, brdysch-google (ns brdysch)
 #
 # Flux decrypts them with the matching private key from the `sops-age` Secret
 # in flux-system (see README.md, "Secrets: sops + age").
