@@ -6,7 +6,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1m
-  url: https://github.com/brdysch/brdysch-infra.git
+  url: https://github.com/murtll/brdysch-infra.git
   ref:
     branch: main
   # Private repo? Create a deploy key secret and reference it here:
