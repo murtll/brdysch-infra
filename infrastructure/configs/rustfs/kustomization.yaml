@@ -3,8 +3,15 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - helmrelease.yaml
-  # Uncomment after encrypting the secret with sops: see README.md ("Секреты: sops + age")
-  # - secret.sops.yaml
+secretGenerator:
+  # Shared source of truth in ./secrets (sops-encrypted dotenv file).
+  # Keys RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY are fixed by the rustfs chart.
+  - name: rustfs-credentials
+    namespace: rustfs
+    envs:
+      - ../../../secrets/rustfs.env
+    options:
+      disableNameSuffixHash: true
 configMapGenerator:
   - name: rustfs-values
     namespace: flux-system

@@ -11,6 +11,10 @@ local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (stan
 ```
 .
 ├── .sops.yaml                           # правила шифрования sops + age
+├── secrets/                             # общие секреты (sops, dotenv) — один источник правды
+│   ├── postgres-admin.env               # postgres-password (admin)
+│   ├── brdysch-db.env                   # password пользователя brdysch
+│   └── rustfs.env                       # RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY
 ├── clusters/main/flux-system/           # точка входа: GitRepository + Flux Kustomization'ы
 │   ├── gotk-sync.yaml                   # GitRepository (поменяйте url на свой)
 │   ├── sources.yaml                     # Kustomization: ./infrastructure/sources
@@ -33,8 +37,7 @@ local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (stan
 │   └── brdysch/                         # приложение: GitRepository murtll/brdysch + HelmRelease
 │       ├── source.yaml                  # GitRepository (чарт в deploy/helm/brdysch)
 │       ├── helmrelease.yaml             # HelmRelease
-│       ├── values.yaml                  # values приложения (БД, S3, ingress)
-│       └── secret.sops.yaml.example     # brdysch-db + brdysch-s3
+│       └── values.yaml                  # values приложения (БД, S3, ingress)
 └── README.md
 ```
 
@@ -47,7 +50,19 @@ local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (stan
 - `kustomizeconfig.yaml` — `nameReference`, чтобы kustomize подменял имя ConfigMap
   с хэш-суффиксом в `spec.valuesFrom.name`.
 
-Для postgresql, rustfs и brdysch дополнительно лежат `namespace.yaml` и `secret.sops.yaml.example`.
+Секреты не дублируются: в корне лежит каталог `secrets/` с dotenv-файлами
+(`KEY=VALUE`), зашифрованными sops'ом. Все нужные Secret'ы генерируются из них
+`secretGenerator.envs` в `kustomization.yaml` соответствующих каталогов:
+
+| Файл в `secrets/`         | Какие Secret'ы из него генерятся                                        |
+|---------------------------|-------------------------------------------------------------------------|
+| `postgres-admin.env`      | `postgresql-credentials` (ns postgres, ключ `postgres-password`)         |
+| `brdysch-db.env`          | `postgresql-credentials` (ns postgres, ключ `password`) + `brdysch-db` (ns brdysch) |
+| `rustfs.env`              | `rustfs-credentials` (ns rustfs) + `brdysch-s3` (ns brdysch)             |
+
+Пути относительные (`../../../secrets/...`) работают потому, что kustomize-controller
+собирает с `LoadRestrictionsNone` и корнем = весь артефакт репозитория (ограничение —
+в пределах репозитория, за его пределы выйти нельзя).
 
 ## Версии чартов
 
@@ -63,8 +78,9 @@ local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (stan
 
 ## Секреты: sops + age
 
-Секреты в репозитории лежат зашифрованными (`*.sops.yaml`), расшифровываются
-`kustomize-controller`'ом (Kustomization `infrastructure-configs`).
+Секреты лежат зашифрованными в `secrets/*.env` (sops, формат dotenv: шифруется
+весь файл), расшифровываются `kustomize-controller`'ом в Kustomization'ах
+`infrastructure-configs` и `apps` (`spec.decryption`).
 
 ### 1. Ключ age и `sops-age` Secret
 
@@ -82,25 +98,24 @@ kubectl -n flux-system create secret generic sops-age \
 
 ### 3. Шифрование секретов
 
-```bash
-cd infrastructure/configs/postgresql
-cp secret.sops.yaml.example secret.sops.yaml    # заполнить реальные пароли
-sops --encrypt --in-place secret.sops.yaml
-# раскомментировать `- secret.sops.yaml` в kustomization.yaml
+Заполнить реальные значения в трёх файлах и зашифровать их на месте:
 
-cd ../rustfs
-cp secret.sops.yaml.example secret.sops.yaml
-sops --encrypt --in-place secret.sops.yaml
-# раскомментировать `- secret.sops.yaml` в kustomization.yaml
+```bash
+$EDITOR secrets/postgres-admin.env      # postgres-password=...
+$EDITOR secrets/brdysch-db.env          # password=...
+$EDITOR secrets/rustfs.env              # RUSTFS_ACCESS_KEY=... RUSTFS_SECRET_KEY=...
+
+sops --encrypt --in-place secrets/postgres-admin.env
+sops --encrypt --in-place secrets/brdysch-db.env
+sops --encrypt --in-place secrets/rustfs.env
 ```
 
-Ключи секретов:
+(пути в `.sops.yaml` подобраны под `(^|/)secrets/.*\.env$`, так что `sops -e -i secrets/<file>` подхватит правило сам;
+для расшифровки/правок — `sops secrets/<file>` или `sops --decrypt`.)
 
-- `postgresql-credentials` (ns `postgres`): `postgres-password` (admin), `password` (пользователь `app`);
-- `rustfs-credentials` (ns `rustfs`): `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`;
-- `brdysch-db` (ns `brdysch`): `password` — пароль пользователя `brdysch`
-  (то же значение, что `password` в `postgresql-credentials`);
-- `brdysch-s3` (ns `brdysch`): `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` — те же ключи, что в `rustfs-credentials`.
+Как из них получаются Secret'ы — см. таблицу выше. Значение `password` из
+`secrets/brdysch-db.env` должно совпадать в обоих местах автоматически, потому что
+файл один и тот же; так же один файл `secrets/rustfs.env` даёт ключи и RustFS, и приложению.
 
 ## Bootstrap (один раз, вручную)
 
@@ -183,3 +198,5 @@ kubectl -n rustfs get pods,pvc,svc
 - Обновление версий: меняете `version` в `helmrelease.yaml` и версию чарта в таблице выше;
   Flux применит изменения сам.
 - Проверка локально: `kubectl kustomize infrastructure/controllers` (и другие каталоги).
+  Для каталогов с `secretGenerator.envs` из `secrets/` нужен флаг, как у kustomize-controller:
+  `kubectl kustomize --load-restrictor=LoadRestrictionsNone infrastructure/configs/postgresql`.

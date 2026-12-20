@@ -4,8 +4,22 @@ resources:
   - namespace.yaml
   - source.yaml
   - helmrelease.yaml
-  # Uncomment after encrypting the secret with sops: see README.md ("Секреты: sops + age")
-  # - secret.sops.yaml
+secretGenerator:
+  # Shared sources of truth in ./secrets (sops-encrypted dotenv files).
+  # brdysch-db: password for the `brdysch` db user (same file as postgres `password`).
+  - name: brdysch-db
+    namespace: brdysch
+    envs:
+      - ../../secrets/brdysch-db.env
+    options:
+      disableNameSuffixHash: true
+  # brdysch-s3: RustFS keys (same file as rustfs-credentials).
+  - name: brdysch-s3
+    namespace: brdysch
+    envs:
+      - ../../secrets/rustfs.env
+    options:
+      disableNameSuffixHash: true
 configMapGenerator:
   - name: brdysch-values
     namespace: flux-system

@@ -3,8 +3,16 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - helmrelease.yaml
-  # Uncomment after encrypting the secret with sops: see README.md ("Секреты: sops + age")
-  # - secret.sops.yaml
+secretGenerator:
+  # Shared sources of truth in ./secrets (sops-encrypted dotenv files).
+  # bitnami/postgresql expects keys postgres-password (admin) and password (app user).
+  - name: postgresql-credentials
+    namespace: postgres
+    envs:
+      - ../../../secrets/postgres-admin.env
+      - ../../../secrets/brdysch-db.env
+    options:
+      disableNameSuffixHash: true
 configMapGenerator:
   - name: postgresql-values
     namespace: flux-system

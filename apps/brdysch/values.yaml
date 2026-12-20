@@ -39,7 +39,7 @@ database:
   port: 5432
   name: brdysch
   user: brdysch
-  # Password from the sops-encrypted Secret (see secret.sops.yaml.example):
+  # Password from Secret brdysch-db (generated from ./secrets/brdysch-db.env):
   # key `password` must match the `brdysch` user's password in postgresql-credentials.
   passwordSecret: brdysch-db
   passwordKey: password

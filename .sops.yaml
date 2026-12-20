@@ -3,13 +3,22 @@
 # 1. Generate an age key pair (keep the private key out of git!):
 #      age-keygen -o ~/.config/sops/age/keys.txt
 # 2. Replace the placeholder below with the public key (`age1...`) printed by age-keygen.
-# 3. Copy the *.sops.yaml.example files to *.sops.yaml, fill in real values and encrypt:
-#      sops --encrypt --in-place infrastructure/configs/postgresql/secret.sops.yaml
-#      sops --encrypt --in-place infrastructure/configs/rustfs/secret.sops.yaml
+# 3. Encrypt the shared secret files in place:
+#      sops --encrypt --in-place secrets/postgres-admin.env
+#      sops --encrypt --in-place secrets/brdysch-db.env
+#      sops --encrypt --in-place secrets/rustfs.env
 #
-# Flux uses the matching private key from the `sops-age` Secret in flux-system
-# (see README.md, "Секреты: sops + age").
+# Files under secrets/ are dotenv (KEY=VALUE) - sops encrypts the whole file.
+# They are consumed by secretGenerator.envs in:
+#   infrastructure/configs/postgresql -> Secret postgresql-credentials (ns postgres)
+#   infrastructure/configs/rustfs     -> Secret rustfs-credentials     (ns rustfs)
+#   apps/brdysch                      -> Secrets brdysch-db, brdysch-s3 (ns brdysch)
+#
+# Flux decrypts them with the matching private key from the `sops-age` Secret
+# in flux-system (see README.md, "Секреты: sops + age").
 creation_rules:
+  - path_regex: (^|/)secrets/.*\.env$
+    age: age1replacewithyouragepublickey0000000000000000000000000000000000000000000
   - path_regex: .*\.sops\.ya?ml$
     encrypted_regex: '^(data|stringData)$'
     age: age1replacewithyouragepublickey0000000000000000000000000000000000000000000
