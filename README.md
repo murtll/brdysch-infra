@@ -129,9 +129,13 @@ kubectl -n rustfs get pods,pvc,ingress
 
 ## Замечания
 
-- **Traefik** открыт через `NodePort`: `30080` (http → редирект на https), `30443` (https).
-  Для облака поменяйте `service.spec.type` на `LoadBalancer` в
-  `infrastructure/controllers/traefik/values.yaml`.
+- **Traefik** открыт через `hostPort` 80/443 на поде — для одной VM в k0s этого
+  достаточно, MetalLB не нужен. `http` редиректит на `https`, Service остаётся
+  `ClusterIP`. RollingUpdate идёт с `maxSurge: 0`, чтобы старый под освобождал
+  порт до старта нового. Namespace `traefik` помечен
+  `pod-security.kubernetes.io/enforce: privileged`, т.к. `hostPort` запрещён в
+  baseline/restricted PSA. Если нод станет несколько — либо `nodeSelector` на
+  нужную ноду, либо `service.spec.type: LoadBalancer` + MetalLB.
 - **RustFS**: ingress-хосты `rustfs-console.example.com` / `rustfs-s3.example.com` —
   заглушки в `infrastructure/configs/rustfs/values.yaml`, поменяйте на свои.
   TLS на ingress выключен (`tls.enabled: false`).

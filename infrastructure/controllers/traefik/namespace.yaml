@@ -4,3 +4,5 @@ metadata:
   name: traefik
   labels:
     app.kubernetes.io/part-of: ingress
+    # hostPort is forbidden by the baseline/restricted Pod Security profiles.
+    pod-security.kubernetes.io/enforce: privileged

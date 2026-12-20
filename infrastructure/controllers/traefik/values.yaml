@@ -1,7 +1,8 @@
 # Values for traefik/traefik (chart 43.3.1, Traefik v3.8.2).
 #
-# Exposure: NodePort, so it works on bare-metal / local clusters without a
-# cloud LoadBalancer. Change service.spec.type to LoadBalancer on clouds.
+# Exposure for a single k0s VM: hostPort on the traefik pod (no MetalLB /
+# cloud LoadBalancer needed). The Service stays ClusterIP for in-cluster use;
+# traefik listens on :80/:443 directly on the node IP.
 
 ingressClass:
   enabled: true
@@ -17,13 +18,24 @@ providers:
 
 service:
   spec:
-    type: NodePort
+    type: ClusterIP
+
+deployment:
+  replicas: 1
+
+# hostPort binds the node port, so a rolling update must free the port before
+# the replacement pod starts.
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
 
 ports:
   web:
     port: 8000
     exposedPort: 80
-    nodePort: 30080
+    hostPort: 80
     http:
       redirections:
         entryPoint:
@@ -33,7 +45,7 @@ ports:
   websecure:
     port: 8443
     exposedPort: 443
-    nodePort: 30443
+    hostPort: 443
 
 accessLog:
   enabled: true
