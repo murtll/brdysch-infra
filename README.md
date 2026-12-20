@@ -23,7 +23,7 @@ local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (stan
 │   └── apps.yaml                        # Kustomization: ./apps (+ sops)
 ├── infrastructure/
 │   ├── sources/                         # HelmRepository (fluxcd-community, traefik,
-│   │                                    #   jetstack, containeroo, bitnami, rustfs)
+│   │                                    #   jetstack, containeroo, rustfs)
 │   ├── controllers/
 │   │   ├── fluxcd/                      # flux2 (self-managed HelmRelease)
 │   │   ├── traefik/                     # traefik
@@ -31,7 +31,7 @@ local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (stan
 │   │   └── local-path-provisioner/      # local-path-provisioner (StorageClass local-path)
 │   └── configs/
 │       ├── cert-manager/                # ClusterIssuer letsencrypt (ACME HTTP-01)
-│       ├── postgresql/                  # bitnami/postgresql, standalone
+│       ├── postgresql/                  # bitnami/postgresql (OCIRepository), standalone
 │       └── rustfs/                      # rustfs/rustfs, standalone
 ├── apps/
 │   └── brdysch/                         # приложение: GitRepository murtll/brdysch + HelmRelease
@@ -72,7 +72,7 @@ local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (stan
 | Traefik                 | traefik/traefik                    | 43.3.1   |
 | cert-manager            | jetstack/cert-manager              | 1.22.0   |
 | local-path-provisioner  | containeroo/local-path-provisioner | 0.0.40   |
-| PostgreSQL              | bitnami/postgresql                 | 18.12.34 |
+| PostgreSQL              | bitnami/postgresql (OCI `registry-1.docker.io/bitnamicharts`) | 18.12.34 |
 | RustFS                  | rustfs/rustfs                      | 1.1.0    |
 | brdysch                 | murtll/brdysch `deploy/helm/brdysch` (git, ветка main) | 0.1.0 |
 
@@ -190,7 +190,12 @@ kubectl -n rustfs get pods,pvc,svc
   `rustfs-svc` в ns `rustfs` (приложение ходит на
   `http://rustfs-svc.rustfs.svc.cluster.local:9000`). Консоль — через port-forward:
   `kubectl -n rustfs port-forward svc/rustfs-svc 9001:9001`.
-- **PostgreSQL**: у bitnami публичные нумерованные теги образов больше не публикуются,
+- **PostgreSQL**: чарт тянется как OCI-артефакт — `OCIRepository` `postgresql` в
+  `infrastructure/configs/postgresql/ocirepository.yaml`
+  (`oci://registry-1.docker.io/bitnamicharts/postgresql`, тег `18.12.34` равен версии
+  чарта), HelmRelease ссылается на него через `chartRef`. Обновление версии — поменять
+  `spec.ref.tag` в OCIRepository (при желании — `spec.ref.digest` для полного пина).
+  У bitnami публичные нумерованные теги образов больше не публикуются,
   в values стоит `tag: latest` (сейчас это 18.7.0, совпадает с appVersion чарта);
   для воспроизводимости можно закрепить `digest` (указан комментарием в values).
 - **local-path-provisioner** хранит данные в `/opt/local-path-provisioner` на нодах;

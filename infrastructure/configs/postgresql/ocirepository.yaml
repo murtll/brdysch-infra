@@ -1,0 +1,15 @@
+# bitnami/postgresql chart pulled straight from Docker Hub's OCI registry
+# (bitnamicharts is the official OCI namespace; tags are chart versions).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: postgresql
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://registry-1.docker.io/bitnamicharts/postgresql
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    tag: "18.12.34"

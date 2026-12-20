@@ -5,5 +5,4 @@ resources:
   - traefik.yaml
   - cert-manager.yaml
   - local-path-provisioner.yaml
-  - postgresql.yaml
   - rustfs.yaml

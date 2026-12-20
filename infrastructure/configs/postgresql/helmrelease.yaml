@@ -7,15 +7,9 @@ spec:
   targetNamespace: postgres
   releaseName: postgresql
   interval: 30m
-  chart:
-    spec:
-      chart: postgresql
-      version: "18.12.34"
-      sourceRef:
-        kind: HelmRepository
-        name: bitnami
-        namespace: flux-system
-      interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: postgresql
   valuesFrom:
     - kind: ConfigMap
       name: postgresql-values
