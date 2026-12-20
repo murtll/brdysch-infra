@@ -1,8 +1,9 @@
 # brdysch-infra
 
 GitOps-репозиторий для Kubernetes-инфраструктуры на Flux CD v2.
-Состав: Flux CD (управляет сам собой), Traefik (ingress), local-path-provisioner (storage),
-PostgreSQL (Bitnami, standalone), RustFS (standalone) и приложение brdysch
+Состав: Flux CD (управляет сам собой), Traefik (ingress), cert-manager (TLS),
+local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (standalone)
+и приложение brdysch
 (чарт из github.com/murtll/brdysch, path `deploy/helm/brdysch`).
 
 ## Структура
@@ -18,12 +19,14 @@ PostgreSQL (Bitnami, standalone), RustFS (standalone) и приложение br
 │   └── apps.yaml                        # Kustomization: ./apps (+ sops)
 ├── infrastructure/
 │   ├── sources/                         # HelmRepository (fluxcd-community, traefik,
-│   │                                    #   containeroo, bitnami, rustfs)
+│   │                                    #   jetstack, containeroo, bitnami, rustfs)
 │   ├── controllers/
 │   │   ├── fluxcd/                      # flux2 (self-managed HelmRelease)
 │   │   ├── traefik/                     # traefik
+│   │   ├── cert-manager/                # cert-manager (+ CRD из чарта)
 │   │   └── local-path-provisioner/      # local-path-provisioner (StorageClass local-path)
 │   └── configs/
+│       ├── cert-manager/                # ClusterIssuer letsencrypt (ACME HTTP-01)
 │       ├── postgresql/                  # bitnami/postgresql, standalone
 │       └── rustfs/                      # rustfs/rustfs, standalone
 ├── apps/
@@ -52,6 +55,7 @@ PostgreSQL (Bitnami, standalone), RustFS (standalone) и приложение br
 |-------------------------|------------------------------------|----------|
 | Flux CD                 | fluxcd-community/flux2             | 2.20.0   |
 | Traefik                 | traefik/traefik                    | 43.3.1   |
+| cert-manager            | jetstack/cert-manager              | 1.22.0   |
 | local-path-provisioner  | containeroo/local-path-provisioner | 0.0.40   |
 | PostgreSQL              | bitnami/postgresql                 | 18.12.34 |
 | RustFS                  | rustfs/rustfs                      | 1.1.0    |
@@ -127,7 +131,7 @@ kubectl apply -k clusters/main/flux-system
 1. `infrastructure-sources` — HelmRepository'и;
 2. `infrastructure-controllers` — local-path-provisioner (StorageClass `local-path`,
    default), Traefik, Flux (self-managed HelmRelease);
-3. `infrastructure-configs` — PostgreSQL и RustFS;
+3. `infrastructure-configs` — cert-manager ClusterIssuer, PostgreSQL и RustFS;
 4. `apps` — brdysch (HelmRelease с чартом из git-репозитория приложения).
 
 Проверка:
@@ -155,10 +159,18 @@ kubectl -n rustfs get pods,pvc,svc
   (публичные; в проде лучше пиновать `sha-<commit>`). БД: сервис
   `postgresql.postgres.svc.cluster.local`, пользователь/база `brdysch`; S3:
   `http://rustfs-svc.rustfs.svc.cluster.local:9000`, бакет `brdysch-uploads`
-  создаётся сервером сам. `ingress.host: brdysch.example.com` — заглушка;
-  TLS выключен (`tls.enabled: false`, `clusterIssuer: ""`), поэтому в values
-  стоит `server.cookieSecure: false` — включите `true`, когда появится HTTPS
-  (cert-manager в кластере пока не установлен).
+  создаётся сервером сам. `ingress.host: brdysch.example.com` — заглушка,
+  поменяй на реальный домен. TLS включён: ingress получает аннотацию
+  `cert-manager.io/cluster-issuer: letsencrypt`, сертификат кладётся в Secret
+  `brdysch-tls`; `server.cookieSecure: true`.
+- **cert-manager**: ставится из `jetstack/cert-manager` 1.22.0, CRD ставятся из
+  шаблонов чарта (`crds.enabled: true`, `crds.keep: true`). ClusterIssuer
+  `letsencrypt` (ACME HTTP-01 через ingressClass `traefik`) лежит в
+  `infrastructure/configs/cert-manager/clusterissuer.yaml`. **Перед первым
+  использованием**: вписать реальный `email` в ClusterIssuer, а домен
+  приложения (`ingress.host`) должен указывать на эту VM и быть доступен с
+  интернета по 80/443 (traefik держит их через hostPort). Сертификат
+  выпустится только для реального домена — на `example.com` ничего не выпустится.
 - **RustFS** наружу не выставлен: ингресса нет, только ClusterIP-сервис
   `rustfs-svc` в ns `rustfs` (приложение ходит на
   `http://rustfs-svc.rustfs.svc.cluster.local:9000`). Консоль — через port-forward:

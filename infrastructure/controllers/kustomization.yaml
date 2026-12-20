@@ -3,4 +3,5 @@ kind: Kustomization
 resources:
   - local-path-provisioner
   - traefik
+  - cert-manager
   - fluxcd

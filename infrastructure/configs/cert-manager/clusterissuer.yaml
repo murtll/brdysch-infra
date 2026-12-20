@@ -1,0 +1,18 @@
+# Let's Encrypt via HTTP-01. Requires:
+#   - a real domain pointing at this VM (replace the email and the ingress host);
+#   - ports 80/443 reachable from the internet (traefik pod holds them via hostPort).
+# CHANGE the email below: Let's Encrypt sends expiry notices there.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: admin@example.com
+    privateKeySecretRef:
+      name: letsencrypt-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik

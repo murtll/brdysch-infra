@@ -1,0 +1,33 @@
+# Values for jetstack/cert-manager (chart 1.22.0, cert-manager v1.22.0).
+
+# CRDs are rendered from templates/crd-*.yaml and applied by helm-controller
+# as part of the release (cert-manager's own recommendation for Helm-based
+# GitOps). `crds.keep` keeps them on uninstall.
+crds:
+  enabled: true
+  keep: true
+
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+webhook:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+cainjector:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

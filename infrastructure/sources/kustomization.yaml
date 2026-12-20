@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - fluxcd.yaml
   - traefik.yaml
+  - cert-manager.yaml
   - local-path-provisioner.yaml
   - postgresql.yaml
   - rustfs.yaml

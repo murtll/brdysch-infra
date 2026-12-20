@@ -6,9 +6,8 @@ server:
   image:
     repository: ghcr.io/murtll/brdysch-server
     tag: main
-  # HTTPS on the ingress is off for now (see ingress.tls.enabled below),
-  # so the session cookie must not require Secure.
-  cookieSecure: false
+  # Ingress is HTTPS-only (see ingress.* below), cookies are Secure.
+  cookieSecure: true
   extraEnv:
     - name: S3_ENDPOINT
       value: http://rustfs-svc.rustfs.svc.cluster.local:9000
@@ -53,8 +52,8 @@ persistence:
 ingress:
   enabled: true
   className: traefik
-  host: brdysch.example.com
-  # No cert-manager in the cluster yet (put the real ClusterIssuer name back once installed).
-  clusterIssuer: ""
+  host: brdysch.online
+  # cert-manager ClusterIssuer from infrastructure/configs/cert-manager/clusterissuer.yaml.
+  clusterIssuer: letsencrypt
   tls:
-    enabled: false
+    enabled: true
