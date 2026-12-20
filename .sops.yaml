@@ -18,7 +18,7 @@
 # in flux-system (see README.md, "Секреты: sops + age").
 creation_rules:
   - path_regex: (^|/)secrets/.*\.env$
-    age: age1replacewithyouragepublickey0000000000000000000000000000000000000000000
+    age: age1xla0359tkhwt5dmnhajldczfeq9wa6w83dctxam58slvn3rrxets4qsx50
   - path_regex: .*\.sops\.ya?ml$
     encrypted_regex: '^(data|stringData)$'
-    age: age1replacewithyouragepublickey0000000000000000000000000000000000000000000
+    age: age1xla0359tkhwt5dmnhajldczfeq9wa6w83dctxam58slvn3rrxets4qsx50
