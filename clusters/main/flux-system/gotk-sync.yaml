@@ -1,0 +1,14 @@
+# Source for this repository. Change the URL to your real remote.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: flux-system
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://github.com/brdysch/brdysch-infra.git
+  ref:
+    branch: main
+  # Private repo? Create a deploy key secret and reference it here:
+  # secretRef:
+  #   name: flux-system

@@ -1,0 +1,32 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  # Release name matches the one created during bootstrap (helm install flux ...),
+  # so helm-controller takes the existing release over instead of installing a second one.
+  releaseName: flux
+  interval: 30m
+  chart:
+    spec:
+      chart: flux2
+      version: "2.20.0"
+      sourceRef:
+        kind: HelmRepository
+        name: fluxcd-community
+        namespace: flux-system
+      interval: 1h
+  valuesFrom:
+    - kind: ConfigMap
+      name: flux-values
+  install:
+    crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
+  upgrade:
+    crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m

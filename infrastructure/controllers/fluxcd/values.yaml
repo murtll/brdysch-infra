@@ -1,0 +1,45 @@
+# Values for fluxcd-community/flux2 (chart 2.20.0, Flux 2.10.x).
+# Used both for the one-time bootstrap `helm install` and by the Flux HelmRelease.
+
+installCRDs: true
+
+# Only the controllers we actually need (source, kustomize, helm, notification).
+imageAutomationController:
+  create: false
+imageReflectionController:
+  create: false
+sourceWatcher:
+  create: false
+
+# Decryption keys (sops + age) are read from the `sops-age` Secret in flux-system.
+# It is created manually, see README.md.
+# kustomizeController:
+#   container:
+#     additionalArgs:
+#       - --sops-age-secret=sops-age
+
+logLevel: info
+
+helmController:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+
+kustomizeController:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+
+sourceController:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+
+notificationController:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi

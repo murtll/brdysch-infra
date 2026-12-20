@@ -1,0 +1,8 @@
+# Allows Kustomize to rewrite the ConfigMap name in HelmRelease.spec.valuesFrom
+# when configMapGenerator adds a content hash suffix.
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - path: spec/valuesFrom/name
+        kind: HelmRelease

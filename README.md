@@ -1,0 +1,145 @@
+# brdysch-infra
+
+GitOps-репозиторий для Kubernetes-инфраструктуры на Flux CD v2.
+Состав: Flux CD (управляет сам собой), Traefik (ingress), local-path-provisioner (storage),
+PostgreSQL (Bitnami, standalone) и RustFS (standalone).
+
+## Структура
+
+```
+.
+├── .sops.yaml                           # правила шифрования sops + age
+├── clusters/main/flux-system/           # точка входа: GitRepository + Flux Kustomization'ы
+│   ├── gotk-sync.yaml                   # GitRepository (поменяйте url на свой)
+│   ├── sources.yaml                     # Kustomization: ./infrastructure/sources
+│   ├── controllers.yaml                 # Kustomization: ./infrastructure/controllers
+│   └── configs.yaml                     # Kustomization: ./infrastructure/configs (+ sops)
+├── infrastructure/
+│   ├── sources/                         # HelmRepository (fluxcd-community, traefik,
+│   │                                    #   containeroo, bitnami, rustfs)
+│   ├── controllers/
+│   │   ├── fluxcd/                      # flux2 (self-managed HelmRelease)
+│   │   ├── traefik/                     # traefik
+│   │   └── local-path-provisioner/      # local-path-provisioner (StorageClass local-path)
+│   └── configs/
+│       ├── postgresql/                  # bitnami/postgresql, standalone
+│       └── rustfs/                      # rustfs/rustfs, standalone
+└── README.md
+```
+
+В каждом каталоге с приложением лежит:
+
+- `helmrelease.yaml` — HelmRelease (chart + версия, values из ConfigMap);
+- `values.yaml` — values чарта;
+- `kustomization.yaml` — генерирует ConfigMap `<app>-values` (с лейблом
+  `reconcile.fluxcd.io/watch: Enabled`, чтобы helm-controller сразу реагировал на изменения values);
+- `kustomizeconfig.yaml` — `nameReference`, чтобы kustomize подменял имя ConfigMap
+  с хэш-суффиксом в `spec.valuesFrom.name`.
+
+Для postgresql и rustfs дополнительно лежат `namespace.yaml` и `secret.sops.yaml.example`.
+
+## Версии чартов
+
+| Компонент               | Чарт                               | Версия   |
+|-------------------------|------------------------------------|----------|
+| Flux CD                 | fluxcd-community/flux2             | 2.20.0   |
+| Traefik                 | traefik/traefik                    | 43.3.1   |
+| local-path-provisioner  | containeroo/local-path-provisioner | 0.0.40   |
+| PostgreSQL              | bitnami/postgresql                 | 18.12.34 |
+| RustFS                  | rustfs/rustfs                      | 1.1.0    |
+
+## Секреты: sops + age
+
+Секреты в репозитории лежат зашифрованными (`*.sops.yaml`), расшифровываются
+`kustomize-controller`'ом (Kustomization `infrastructure-configs`).
+
+### 1. Ключ age и `sops-age` Secret
+
+```bash
+age-keygen -o age.agekey                 # приватный ключ — НЕ коммитить
+kubectl -n flux-system create secret generic sops-age \
+  --from-file=age.agekey=age.agekey
+```
+
+(Если `flux-system` ещё не создан — создайте секрет после bootstrap Flux.)
+
+### 2. Конфиг `.sops.yaml`
+
+Впишите public key (`age1...` из вывода `age-keygen`) в `.sops.yaml` вместо плейсхолдера.
+
+### 3. Шифрование секретов
+
+```bash
+cd infrastructure/configs/postgresql
+cp secret.sops.yaml.example secret.sops.yaml    # заполнить реальные пароли
+sops --encrypt --in-place secret.sops.yaml
+# раскомментировать `- secret.sops.yaml` в kustomization.yaml
+
+cd ../rustfs
+cp secret.sops.yaml.example secret.sops.yaml
+sops --encrypt --in-place secret.sops.yaml
+# раскомментировать `- secret.sops.yaml` в kustomization.yaml
+```
+
+Ключи секретов:
+
+- `postgresql-credentials` (ns `postgres`): `postgres-password` (admin), `password` (пользователь `app`);
+- `rustfs-credentials` (ns `rustfs`): `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`.
+
+## Bootstrap (один раз, вручную)
+
+Flux ставится обычным Helm'ом, а дальше Flux-чарт `flux2` в
+`infrastructure/controllers/fluxcd` подхватывает релиз (то же имя `flux` в `flux-system`)
+и управляет собой сам.
+
+```bash
+# 1. URL репозитория
+$EDITOR clusters/main/flux-system/gotk-sync.yaml
+
+# 2. (опционально) секреты как в разделе выше
+
+# 3. Установить Flux
+helm repo add fluxcd-community https://fluxcd-community.github.io/helm-charts
+helm repo update
+helm upgrade --install flux fluxcd-community/flux2 \
+  --version 2.20.0 \
+  --namespace flux-system --create-namespace \
+  -f infrastructure/controllers/fluxcd/values.yaml
+
+# 4. Запустить синхронизацию с гитом
+kubectl apply -k clusters/main/flux-system
+```
+
+Дальше порядок такой:
+
+1. `infrastructure-sources` — HelmRepository'и;
+2. `infrastructure-controllers` — local-path-provisioner (StorageClass `local-path`,
+   default), Traefik, Flux (self-managed HelmRelease);
+3. `infrastructure-configs` — PostgreSQL и RustFS.
+
+Проверка:
+
+```bash
+flux get sources all -A          # если flux CLI установлен
+kubectl -n flux-system get helmreleases,kustomizations
+kubectl -n traefik get pods
+kubectl -n postgres get pods,pvc
+kubectl -n rustfs get pods,pvc,ingress
+```
+
+## Замечания
+
+- **Traefik** открыт через `NodePort`: `30080` (http → редирект на https), `30443` (https).
+  Для облака поменяйте `service.spec.type` на `LoadBalancer` в
+  `infrastructure/controllers/traefik/values.yaml`.
+- **RustFS**: ingress-хосты `rustfs-console.example.com` / `rustfs-s3.example.com` —
+  заглушки в `infrastructure/configs/rustfs/values.yaml`, поменяйте на свои.
+  TLS на ingress выключен (`tls.enabled: false`).
+- **PostgreSQL**: у bitnami публичные нумерованные теги образов больше не публикуются,
+  в values стоит `tag: latest` (сейчас это 18.7.0, совпадает с appVersion чарта);
+  для воспроизводимости можно закрепить `digest` (указан комментарием в values).
+- **local-path-provisioner** хранит данные в `/opt/local-path-provisioner` на нодах;
+  путь меняется в `nodePathMap` в его values.
+- Обновление версий: меняете `version` в `helmrelease.yaml` и версию чарта в таблице выше;
+  Flux применит изменения сам.
+- Проверка локально: `kubectl kustomize infrastructure/controllers` (и другие каталоги).

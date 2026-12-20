@@ -1,0 +1,36 @@
+# Values for bitnami/postgresql (chart 18.12.34, PostgreSQL 18.7.0), standalone.
+
+architecture: standalone
+
+image:
+  registry: registry-1.docker.io
+  repository: bitnami/postgresql
+  # Numbered tags are no longer published to the public registry, `latest`
+  # currently resolves to 18.7.0 (matches chart appVersion). Pin by digest if
+  # you want full reproducibility:
+  #   digest: sha256:ba3a722cc92ac9117df59b3253734667e805fab90b01f4df50368f7964d44567
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Credentials come from a sops-encrypted Secret (see secret.sops.yaml.example):
+# keys: postgres-password (admin), password (app user).
+auth:
+  enablePostgresUser: true
+  existingSecret: postgresql-credentials
+  username: app
+  database: app
+
+primary:
+  persistence:
+    enabled: true
+    storageClass: local-path
+    size: 8Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+metrics:
+  enabled: false

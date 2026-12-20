@@ -1,0 +1,15 @@
+# SOPS configuration for brdysch-infra.
+#
+# 1. Generate an age key pair (keep the private key out of git!):
+#      age-keygen -o ~/.config/sops/age/keys.txt
+# 2. Replace the placeholder below with the public key (`age1...`) printed by age-keygen.
+# 3. Copy the *.sops.yaml.example files to *.sops.yaml, fill in real values and encrypt:
+#      sops --encrypt --in-place infrastructure/configs/postgresql/secret.sops.yaml
+#      sops --encrypt --in-place infrastructure/configs/rustfs/secret.sops.yaml
+#
+# Flux uses the matching private key from the `sops-age` Secret in flux-system
+# (see README.md, "Секреты: sops + age").
+creation_rules:
+  - path_regex: .*\.sops\.ya?ml$
+    encrypted_regex: '^(data|stringData)$'
+    age: age1replacewithyouragepublickey0000000000000000000000000000000000000000000

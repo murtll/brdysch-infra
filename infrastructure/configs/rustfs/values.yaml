@@ -1,0 +1,76 @@
+# Values for rustfs/rustfs (chart 1.1.0, RustFS 1.1.0), standalone mode:
+# one pod, one data PVC, one logs PVC.
+
+replicaCount: 1
+
+mode:
+  standalone:
+    enabled: true
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
+    existingClaim:
+      dataClaim: ""
+      logsClaim: ""
+  distributed:
+    enabled: false
+
+image:
+  rustfs:
+    repository: rustfs/rustfs
+    pullPolicy: IfNotPresent
+    tag: ""
+  initImage:
+    repository: busybox
+    pullPolicy: IfNotPresent
+    tag: "stable"
+
+# Credentials come from a sops-encrypted Secret (see secret.sops.yaml.example).
+# The chart expects keys RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY in this Secret.
+secret:
+  existingSecret: rustfs-credentials
+
+config:
+  rustfs:
+    address: ":9000"
+    console_enable: "true"
+    console_address: ":9001"
+    region: "us-east-1"
+    log_level: "info"
+    obs_log_directory: "/logs"
+    obs_environment: "production"
+
+storageclass:
+  name: local-path
+  dataStorageSize: 20Gi
+  logStorageSize: 1Gi
+
+service:
+  type: ClusterIP
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  hosts:
+    - host: rustfs-console.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          servicePort: console
+    - host: rustfs-s3.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          servicePort: endpoint
+  tls:
+    enabled: false
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
