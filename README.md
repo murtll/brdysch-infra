@@ -22,8 +22,9 @@ local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (stan
 │   ├── configs.yaml                     # Kustomization: ./infrastructure/configs (+ sops)
 │   └── apps.yaml                        # Kustomization: ./apps (+ sops)
 ├── infrastructure/
-│   ├── sources/                         # HelmRepository (fluxcd-community, traefik,
-│   │                                    #   jetstack, containeroo, rustfs)
+│   ├── sources/                         # источники чартов: HelmRepository (fluxcd-community,
+│   │                                    #   traefik, jetstack, containeroo, rustfs)
+│   │                                    #   + OCIRepository postgresql (bitnamicharts)
 │   ├── controllers/
 │   │   ├── fluxcd/                      # flux2 (self-managed HelmRelease)
 │   │   ├── traefik/                     # traefik
@@ -191,7 +192,7 @@ kubectl -n rustfs get pods,pvc,svc
   `http://rustfs-svc.rustfs.svc.cluster.local:9000`). Консоль — через port-forward:
   `kubectl -n rustfs port-forward svc/rustfs-svc 9001:9001`.
 - **PostgreSQL**: чарт тянется как OCI-артефакт — `OCIRepository` `postgresql` в
-  `infrastructure/configs/postgresql/ocirepository.yaml`
+  `infrastructure/sources/postgresql.yaml`
   (`oci://registry-1.docker.io/bitnamicharts/postgresql`, тег `18.12.34` равен версии
   чарта), HelmRelease ссылается на него через `chartRef`. Обновление версии — поменять
   `spec.ref.tag` в OCIRepository (при желании — `spec.ref.digest` для полного пина).
