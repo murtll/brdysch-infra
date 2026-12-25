@@ -7,3 +7,4 @@ resources:
   - local-path-provisioner.yaml
   - rustfs.yaml
   - postgresql.yaml
+  - valkey.yaml

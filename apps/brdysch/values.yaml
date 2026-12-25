@@ -42,6 +42,15 @@ server:
           key: SMTP_PASS
     - name: SMTP_FROM
       value: "Brdysch <noreply@brdysch.online>"
+    # Valkey (Socket.IO adapter pub/sub bus), service valkey.valkey.svc.cluster.local:6379.
+    # Password from Secret brdysch-valkey (generated from ./secrets/valkey.env, key `password`).
+    - name: REDIS_URL
+      value: redis://valkey.valkey.svc.cluster.local:6379
+    - name: REDIS_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: brdysch-valkey
+          key: password
     - name: GOOGLE_CLIENT_ID
       valueFrom:
         secretKeyRef:

@@ -1,0 +1,10 @@
+# Official Valkey chart (https://github.com/valkey-io/valkey-helm). The repository is published
+# as the GitHub Pages site of the chart repo; valkey.io/valkey-helm is the same index.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: valkey
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://valkey.io/valkey-helm

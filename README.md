@@ -2,8 +2,8 @@
 
 GitOps repository for the Kubernetes infrastructure on Flux CD v2.
 Components: Flux CD (self-managed), Traefik (ingress), cert-manager (TLS),
-local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (standalone)
-and the brdysch application
+local-path-provisioner (storage), PostgreSQL (Bitnami, standalone), RustFS (standalone),
+Valkey (Socket.IO adapter bus, standalone) and the brdysch application
 (chart from github.com/murtll/brdysch, path `deploy/helm/brdysch`).
 
 ## Layout
@@ -16,7 +16,8 @@ and the brdysch application
 │   ├── brdysch-db.env                   # password of the brdysch user
 │   ├── rustfs.env                       # RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY
 │   ├── brdysch-smtp.env                 # SMTP_USER / SMTP_PASS (SMTP relay for brdysch)
-│   └── brdysch-google.env               # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (OAuth)
+│   ├── brdysch-google.env               # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (OAuth)
+│   └── valkey.env                       # password (Valkey auth, Socket.IO adapter)
 ├── clusters/main/flux-system/           # entry point: GitRepository + Flux Kustomizations
 │   ├── gotk-sync.yaml                   # GitRepository (point the url at your fork)
 │   ├── sources.yaml                     # Kustomization: ./infrastructure/sources
@@ -25,7 +26,7 @@ and the brdysch application
 │   └── apps.yaml                        # Kustomization: ./apps (+ sops)
 ├── infrastructure/
 │   ├── sources/                         # chart sources: HelmRepository (fluxcd-community,
-│   │                                    #   traefik, jetstack, containeroo, rustfs)
+│   │                                    #   traefik, jetstack, containeroo, rustfs, valkey)
 │   │                                    #   + OCIRepository postgresql (bitnamicharts)
 │   ├── controllers/
 │   │   ├── fluxcd/                      # flux2 (self-managed HelmRelease)
@@ -35,12 +36,13 @@ and the brdysch application
 │   └── configs/
 │       ├── cert-manager/                # ClusterIssuer letsencrypt (ACME HTTP-01)
 │       ├── postgresql/                  # bitnami/postgresql (OCIRepository), standalone
-│       └── rustfs/                      # rustfs/rustfs, standalone
+│       ├── rustfs/                      # rustfs/rustfs, standalone
+│       └── valkey/                      # valkey/valkey (HelmRepository), standalone, auth
 ├── apps/
 │   └── brdysch/                         # application: OCIRepository chart + HelmRelease
 │       ├── ocirepository.yaml           # OCIRepository oci://ghcr.io/murtll/charts/brdysch (semver)
 │       ├── helmrelease.yaml             # HelmRelease (chartRef -> OCIRepository)
-│       └── values.yaml                  # application values (DB, S3, SMTP, ingress)
+│       └── values.yaml                  # application values (DB, S3, SMTP, Valkey, ingress)
 └── README.md
 ```
 
@@ -64,6 +66,7 @@ Secrets are never duplicated: the root `secrets/` directory holds dotenv files
 | `rustfs.env`              | `rustfs-credentials` (ns rustfs) + `brdysch-s3` (ns brdysch)             |
 | `brdysch-smtp.env`        | `brdysch-smtp` (ns brdysch, keys `SMTP_USER`, `SMTP_PASS`)               |
 | `brdysch-google.env`      | `brdysch-google` (ns brdysch, keys `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) |
+| `valkey.env`              | `valkey-credentials` (ns valkey, key `password`) + `brdysch-valkey` (ns brdysch, key `password`) |
 
 Relative paths (`../../../secrets/...`) work because kustomize-controller
 builds with `LoadRestrictionsNone` and the repository artifact as the root
@@ -79,6 +82,7 @@ builds with `LoadRestrictionsNone` and the repository artifact as the root
 | local-path-provisioner  | containeroo/local-path-provisioner | 0.0.40   |
 | PostgreSQL              | bitnami/postgresql (OCI `registry-1.docker.io/bitnamicharts`) | 18.12.34 |
 | RustFS                  | rustfs/rustfs                      | 1.1.0    |
+| Valkey                  | valkey/valkey (valkey.io/valkey-helm) | 1.1.1 |
 | brdysch                 | murtll/brdysch `deploy/helm/brdysch` (git, branch main) | 0.1.0 |
 
 ## Secrets: sops + age
@@ -111,12 +115,14 @@ $EDITOR secrets/brdysch-db.env          # password=...
 $EDITOR secrets/rustfs.env              # RUSTFS_ACCESS_KEY=... RUSTFS_SECRET_KEY=...
 $EDITOR secrets/brdysch-smtp.env        # SMTP_USER=... SMTP_PASS=...
 $EDITOR secrets/brdysch-google.env      # GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=...
+$EDITOR secrets/valkey.env              # password=...
 
 sops --encrypt --in-place secrets/postgres-admin.env
 sops --encrypt --in-place secrets/brdysch-db.env
 sops --encrypt --in-place secrets/rustfs.env
 sops --encrypt --in-place secrets/brdysch-smtp.env
 sops --encrypt --in-place secrets/brdysch-google.env
+sops --encrypt --in-place secrets/valkey.env
 ```
 
 (The paths in `.sops.yaml` match `(^|/)secrets/.*\.env$`, so `sops -e -i secrets/<file>` picks up the rule automatically;
@@ -129,6 +135,9 @@ it is one file; likewise the single `secrets/rustfs.env` file feeds both RustFS 
 the non-secret SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`) are plain values in `apps/brdysch/values.yaml`.
 `secrets/brdysch-google.env` feeds `brdysch-google` (server `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`);
 Google OAuth is optional — leave `GOOGLE_CLIENT_ID` empty to hide the "Continue with Google" button.
+`secrets/valkey.env` holds the single Valkey password and feeds both `valkey-credentials`
+(the Valkey server's `auth.usersExistingSecret`) and `brdysch-valkey` (the server's `REDIS_PASSWORD`);
+the non-secret connection URL (`REDIS_URL`) is a plain value in `apps/brdysch/values.yaml`.
 
 ## Bootstrap (once, manually)
 
@@ -159,7 +168,7 @@ The reconciliation order after that:
 1. `infrastructure-sources` — HelmRepositories;
 2. `infrastructure-controllers` — local-path-provisioner (default StorageClass `local-path`),
    Traefik, Flux (self-managed HelmRelease);
-3. `infrastructure-configs` — cert-manager ClusterIssuer, PostgreSQL and RustFS;
+3. `infrastructure-configs` — cert-manager ClusterIssuer, PostgreSQL, RustFS and Valkey;
 4. `apps` — brdysch (HelmRelease with the chart from the application git repository).
 
 Checks:
@@ -170,6 +179,7 @@ kubectl -n flux-system get helmreleases,kustomizations
 kubectl -n traefik get pods
 kubectl -n postgres get pods,pvc
 kubectl -n rustfs get pods,pvc,svc
+kubectl -n valkey get pods,pvc,svc
 ```
 
 ## Notes
@@ -193,6 +203,16 @@ kubectl -n rustfs get pods,pvc,svc
   change it to the real domain. TLS is enabled: the ingress gets the
   `cert-manager.io/cluster-issuer: letsencrypt` annotation, the certificate lands in Secret
   `brdysch-tls`; `server.cookieSecure: true`.
+- **Valkey** is the Socket.IO adapter bus for brdysch (pub/sub between server replicas); it is
+  cluster-internal only — no ingress, just the ClusterIP service `valkey:6379` in ns `valkey`.
+  The chart is the official `valkey/valkey` (HelmRepository `valkey`, url
+  `https://valkey.io/valkey-helm`), standalone (single Deployment + a 1Gi PVC on `local-path`),
+  with ACL password auth enabled: the password comes from Secret `valkey-credentials`
+  (kustomize-generated from `secrets/valkey.env`). The brdysch server receives
+  `REDIS_URL=redis://valkey.valkey.svc.cluster.local:6379` and `REDIS_PASSWORD` (Secret
+  `brdysch-valkey`); the app side of the adapter (pattern `redis://:<password>@...` or a separate
+  password option) is to be wired in the application. To inspect:
+  `kubectl -n valkey exec deploy/valkey -- sh -c 'VALKEYCLI_AUTH="$VALKEY_PROBE_PASSWORD" valkey-cli ping'`.
 - **cert-manager**: installed from `jetstack/cert-manager` 1.22.0, CRDs come from the
   chart templates (`crds.enabled: true`, `crds.keep: true`). The ClusterIssuer
   `letsencrypt` (ACME HTTP-01 through ingressClass `traefik`) lives in

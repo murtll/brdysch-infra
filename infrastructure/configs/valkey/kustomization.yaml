@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - helmrelease.yaml
+secretGenerator:
+  # Shared source of truth in ./secrets (sops-encrypted dotenv file).
+  # Key `password` is read by the valkey chart (auth.usersExistingSecret / passwordKey).
+  - name: valkey-credentials
+    namespace: valkey
+    envs:
+      - ../../../secrets/valkey.env
+    options:
+      disableNameSuffixHash: true
+configMapGenerator:
+  - name: valkey-values
+    namespace: flux-system
+    files:
+      - values.yaml
+    options:
+      labels:
+        reconcile.fluxcd.io/watch: Enabled
+configurations:
+  - kustomizeconfig.yaml

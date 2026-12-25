@@ -34,6 +34,14 @@ secretGenerator:
       - ../../secrets/brdysch-google.env
     options:
       disableNameSuffixHash: true
+  # brdysch-valkey: Valkey password (Socket.IO adapter) from ./secrets/valkey.env.
+  # Same file as valkey-credentials in ns valkey.
+  - name: brdysch-valkey
+    namespace: brdysch
+    envs:
+      - ../../secrets/valkey.env
+    options:
+      disableNameSuffixHash: true
 configMapGenerator:
   - name: brdysch-values
     namespace: flux-system
