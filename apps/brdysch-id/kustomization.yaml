@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - ocirepository.yaml
+  - helmrelease.yaml
+secretGenerator:
+  - name: brdysch-id-db
+    namespace: brdysch-id
+    envs:
+      - ../../secrets/brdysch-id-db.env
+    options:
+      disableNameSuffixHash: true
+  - name: brdysch-id-s3
+    namespace: brdysch-id
+    envs:
+      - ../../secrets/rustfs.env
+    options:
+      disableNameSuffixHash: true
+  - name: brdysch-id-google
+    namespace: brdysch-id
+    envs:
+      - ../../secrets/brdysch-google.env
+    options:
+      disableNameSuffixHash: true
+configMapGenerator:
+  - name: brdysch-id-values
+    namespace: flux-system
+    files:
+      - values.yaml
+    options:
+      labels:
+        reconcile.fluxcd.io/watch: Enabled
+configurations:
+  - kustomizeconfig.yaml

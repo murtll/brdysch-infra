@@ -1,0 +1,23 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: brdysch-id
+  namespace: flux-system
+spec:
+  targetNamespace: brdysch-id
+  releaseName: brdysch-id
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: brdysch-id
+  valuesFrom:
+    - kind: ConfigMap
+      name: brdysch-id-values
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m

@@ -5,7 +5,6 @@ resources:
   - ocirepository.yaml
   - helmrelease.yaml
 secretGenerator:
-  # Shared sources of truth in ./secrets (sops-encrypted dotenv files).
   # brdysch-db: password for the `brdysch` db user (same file as postgres `password`).
   - name: brdysch-db
     namespace: brdysch
@@ -20,22 +19,7 @@ secretGenerator:
       - ../../secrets/rustfs.env
     options:
       disableNameSuffixHash: true
-  # brdysch-smtp: SMTP relay credentials from ./secrets/brdysch-smtp.env.
-  - name: brdysch-smtp
-    namespace: brdysch
-    envs:
-      - ../../secrets/brdysch-smtp.env
-    options:
-      disableNameSuffixHash: true
-  # brdysch-google: Google OAuth credentials from ./secrets/brdysch-google.env.
-  - name: brdysch-google
-    namespace: brdysch
-    envs:
-      - ../../secrets/brdysch-google.env
-    options:
-      disableNameSuffixHash: true
   # brdysch-valkey: Valkey password (Socket.IO adapter) from ./secrets/valkey.env.
-  # Same file as valkey-credentials in ns valkey.
   - name: brdysch-valkey
     namespace: brdysch
     envs:

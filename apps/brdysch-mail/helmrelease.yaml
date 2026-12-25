@@ -1,0 +1,23 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: brdysch-mail
+  namespace: flux-system
+spec:
+  targetNamespace: brdysch-mail
+  releaseName: brdysch-mail
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: brdysch-mail
+  valuesFrom:
+    - kind: ConfigMap
+      name: brdysch-mail-values
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m

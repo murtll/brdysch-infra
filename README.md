@@ -206,9 +206,11 @@ kubectl -n valkey get pods,pvc,svc
 - **Valkey** is the Socket.IO adapter bus for brdysch (pub/sub between server replicas); it is
   cluster-internal only — no ingress, just the ClusterIP service `valkey:6379` in ns `valkey`.
   The chart is the official `valkey/valkey` (HelmRepository `valkey`, url
-  `https://valkey.io/valkey-helm`), standalone (single Deployment + a 1Gi PVC on `local-path`),
-  with ACL password auth enabled: the password comes from Secret `valkey-credentials`
-  (kustomize-generated from `secrets/valkey.env`). The brdysch server receives
+  `https://valkey.io/valkey-helm`), standalone: a single-replica Deployment (the chart's
+  StatefulSet exists only in replication mode), `RollingUpdate`, no persistence — data on an
+  `emptyDir`, `save ""` / `appendonly no` — because pub/sub is not durable and the source of
+  truth is PostgreSQL. ACL password auth is enabled: the password comes from Secret
+  `valkey-credentials` (kustomize-generated from `secrets/valkey.env`). The brdysch server receives
   `REDIS_URL=redis://valkey.valkey.svc.cluster.local:6379` and `REDIS_PASSWORD` (Secret
   `brdysch-valkey`); the app side of the adapter (pattern `redis://:<password>@...` or a separate
   password option) is to be wired in the application. To inspect:

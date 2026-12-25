@@ -1,0 +1,23 @@
+# Values for brdysch-mail (deploy/helm/brdysch-mail).
+# Expects Secret `brdysch-mail-smtp` in namespace `brdysch-mail` with keys SMTP_USER and SMTP_PASS.
+
+image:
+  repository: ghcr.io/murtll/brdysch-mail
+
+extraEnv:
+  - name: SMTP_HOST
+    value: smtp-relay.brevo.com
+  - name: SMTP_PORT
+    value: "587"
+  - name: SMTP_USER
+    valueFrom:
+      secretKeyRef:
+        name: brdysch-mail-smtp
+        key: SMTP_USER
+  - name: SMTP_PASS
+    valueFrom:
+      secretKeyRef:
+        name: brdysch-mail-smtp
+        key: SMTP_PASS
+  - name: SMTP_FROM
+    value: "Brdysch <noreply@brdysch.online>"

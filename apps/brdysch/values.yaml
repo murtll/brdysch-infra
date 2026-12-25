@@ -1,12 +1,10 @@
 # Values for the brdysch app chart (deploy/helm/brdysch in github.com/murtll/brdysch).
-# The chart is pulled from oci://ghcr.io/murtll/charts/brdysch (see ocirepository.yaml); image
-# tags default to the chart's appVersion, i.e. the release tag X.Y.Z published for git tag vX.Y.Z.
 
 server:
   image:
     repository: ghcr.io/murtll/brdysch-server
-  # Ingress is HTTPS-only (see ingress.* below), cookies are Secure.
-  cookieSecure: true
+  idServiceUrl: http://brdysch-id-server.brdysch-id.svc.cluster.local:3000
+  idPublicUrl: https://id.brdysch.online
   extraEnv:
     - name: S3_ENDPOINT
       value: http://rustfs-svc.rustfs.svc.cluster.local:9000
@@ -26,24 +24,7 @@ server:
         secretKeyRef:
           name: brdysch-s3
           key: RUSTFS_SECRET_KEY
-    - name: SMTP_HOST
-      value: smtp-relay.brevo.com
-    - name: SMTP_PORT
-      value: "587"
-    - name: SMTP_USER
-      valueFrom:
-        secretKeyRef:
-          name: brdysch-smtp
-          key: SMTP_USER
-    - name: SMTP_PASS
-      valueFrom:
-        secretKeyRef:
-          name: brdysch-smtp
-          key: SMTP_PASS
-    - name: SMTP_FROM
-      value: "Brdysch <noreply@brdysch.online>"
     # Valkey (Socket.IO adapter pub/sub bus), service valkey.valkey.svc.cluster.local:6379.
-    # Password from Secret brdysch-valkey (generated from ./secrets/valkey.env, key `password`).
     - name: REDIS_URL
       value: redis://valkey.valkey.svc.cluster.local:6379
     - name: REDIS_PASSWORD
@@ -51,16 +32,6 @@ server:
         secretKeyRef:
           name: brdysch-valkey
           key: password
-    - name: GOOGLE_CLIENT_ID
-      valueFrom:
-        secretKeyRef:
-          name: brdysch-google
-          key: GOOGLE_CLIENT_ID
-    - name: GOOGLE_CLIENT_SECRET
-      valueFrom:
-        secretKeyRef:
-          name: brdysch-google
-          key: GOOGLE_CLIENT_SECRET
 
 client:
   image:
@@ -72,8 +43,6 @@ database:
   port: 5432
   name: brdysch
   user: brdysch
-  # Password from Secret brdysch-db (generated from ./secrets/brdysch-db.env):
-  # key `password` must match the `brdysch` user's password in postgresql-credentials.
   passwordSecret: brdysch-db
   passwordKey: password
 
@@ -81,7 +50,6 @@ ingress:
   enabled: true
   className: traefik
   host: brdysch.online
-  # cert-manager ClusterIssuer from infrastructure/configs/cert-manager/clusterissuer.yaml.
   clusterIssuer: letsencrypt
   tls:
     enabled: true

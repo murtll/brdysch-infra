@@ -1,0 +1,29 @@
+# Values for brdysch-office (deploy/helm/brdysch-office).
+# Expects Secret `brdysch-office-db` (key `password`) in namespace `brdysch-office`.
+
+server:
+  image:
+    repository: ghcr.io/murtll/brdysch-office-server
+  idServiceUrl: http://brdysch-id-server.brdysch-id.svc.cluster.local:3000
+  idPublicUrl: https://id.brdysch.online
+
+client:
+  image:
+    repository: ghcr.io/murtll/brdysch-office-client
+  replicas: 1
+
+database:
+  host: postgresql.postgres.svc.cluster.local
+  port: 5432
+  name: brdysch_office
+  user: brdysch_office
+  passwordSecret: brdysch-office-db
+  passwordKey: password
+
+ingress:
+  enabled: true
+  className: traefik
+  host: office.brdysch.online
+  clusterIssuer: letsencrypt
+  tls:
+    enabled: true
